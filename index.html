@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sigen Tariefcalculator</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    line-height: 1.55;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 24px 20px 60px;
+    background: #f5f5f7;
+    color: #1d1d1f;
+  }
+  h1 { font-size: 26px; margin: 0 0 6px; font-weight: 600; }
+  h2 { font-size: 17px; margin: 0 0 14px; font-weight: 600; }
+  h3 { font-size: 14px; margin: 0 0 6px; font-weight: 600; color: #444; text-transform: uppercase; letter-spacing: 0.04em; }
+  .subtitle { color: #666; margin: 0 0 8px; font-size: 15px; }
+  .data-status { font-size: 12px; color: #888; margin: 0 0 24px; }
+  .data-status.live { color: #2e7d32; }
+  .data-status.fallback { color: #c2410c; }
+  .section {
+    background: white;
+    padding: 22px 24px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    border: 1px solid #e5e5ea;
+  }
+  label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 13px; color: #444; }
+  select, input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d2d2d7;
+    border-radius: 8px;
+    font-size: 14px;
+    background: white;
+    font-family: inherit;
+  }
+  select:focus, input:focus { outline: 2px solid #0066cc; outline-offset: -1px; border-color: transparent; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .formula-box {
+    background: #1d1d1f;
+    color: #f5f5f7;
+    padding: 14px 50px 14px 16px;
+    border-radius: 10px;
+    font-family: 'SF Mono', Menlo, Monaco, 'Courier New', monospace;
+    font-size: 14px;
+    margin: 6px 0 4px;
+    position: relative;
+    word-break: break-all;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(255,255,255,0.15);
+    color: #f5f5f7;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.25); }
+  .copy-btn.copied { background: #34c759; color: white; }
+  .meta-row { font-size: 12px; color: #666; margin-bottom: 18px; }
+  .meta-row strong { color: #1d1d1f; font-weight: 600; }
+  .breakdown { background: #f5f5f7; padding: 12px 16px; border-radius: 10px; }
+  .breakdown table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .breakdown td { padding: 5px 0; }
+  .breakdown td:last-child { text-align: right; font-family: 'SF Mono', Menlo, monospace; color: #444; }
+  .breakdown tr.total td { border-top: 1px solid #d2d2d7; padding-top: 8px; font-weight: 600; color: #1d1d1f; }
+  .breakdown tr.formula-row td { padding-top: 12px; font-family: 'SF Mono', Menlo, monospace; font-size: 13px; color: #0066cc; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; font-weight: 500; color: #0066cc; padding: 6px 0; font-size: 13px; user-select: none; }
+  summary:hover { color: #004499; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #e5e5ea; }
+  .tab {
+    padding: 8px 14px; border: none; background: transparent;
+    font-size: 14px; font-weight: 500; cursor: pointer; color: #666;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit;
+  }
+  .tab.active { color: #0066cc; border-bottom-color: #0066cc; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .info {
+    background: #fff8e1; padding: 12px 16px; border-radius: 10px;
+    font-size: 13px; border-left: 3px solid #ff9500; margin-top: 14px;
+  }
+  .small-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .input-block label { font-size: 11px; font-weight: 500; color: #666; text-transform: none; letter-spacing: 0; margin-bottom: 4px; }
+  .input-block input { padding: 8px 10px; font-size: 13px; }
+  .reset-btn {
+    margin-top: 12px; padding: 8px 14px; border-radius: 6px;
+    border: 1px solid #d2d2d7; background: white; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  .reset-btn:hover { background: #f5f5f7; }
+  footer { text-align: center; font-size: 12px; color: #999; margin-top: 32px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 12px;
+    font-size: 11px; font-weight: 500; background: #e3f2fd; color: #0066cc;
+    margin-left: 6px; vertical-align: 1px;
+  }
+  .badge.warn { background: #fff8e1; color: #c2410c; }
+  @media (max-width: 600px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    body { padding: 16px 12px 40px; }
+    .section { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Sigen tariefcalculator</h1>
+<p class="subtitle">Bereken automatisch je tariefformule voor de Sigen-app op basis van je Belgische dynamische contract.</p>
+<p class="data-status" id="status">Data laden ...</p>
+
+<div class="section">
+  <h2>1. Leverancier, contractmaand en regio</h2>
+  <div class="grid-3">
+    <div>
+      <label for="supplier">Leverancier</label>
+      <select id="supplier"></select>
+    </div>
+    <div>
+      <label for="month">Contractmaand <span id="month-badge"></span></label>
+      <select id="month"></select>
+    </div>
+    <div>
+      <label for="region">Fluvius-regio</label>
+      <select id="region"></select>
+    </div>
+  </div>
+  <p style="font-size: 12px; color: #666; margin: 10px 0 0;">
+    Kies de maand waarin je contract is afgesloten of (bij verlenging) de maand waarvan Engie/leverancier de prijzen heeft doorgegeven. Dynamische contracten leggen de formule 1 jaar vast.
+  </p>
+
+  <details>
+    <summary>Tariefkaart aanpassen (geavanceerd)</summary>
+    <div style="padding-top: 14px;">
+      <p style="font-size: 12px; color: #666; margin: 0 0 12px;">Pas hier waarden aan als je tariefkaart afwijkt. Aankoopformule (A × prijs + B) excl BTW invoeren.</p>
+
+      <h3 style="margin-top: 6px;">Aankoop (uit tariefkaart, excl BTW)</h3>
+      <div class="small-grid input-block">
+        <div><label>A — vermenigvuldiging</label><input type="number" id="aA" step="0.0001"></div>
+        <div><label>B — vaste marge (€ct/kWh)</label><input type="number" id="aB" step="0.0001"></div>
+      </div>
+
+      <h3 style="margin-top: 14px;">Heffingen (€ct/kWh)</h3>
+      <div class="grid-3 input-block">
+        <div><label>WKK + GSC (incl BTW)</label><input type="number" id="wkk_gsc" step="0.001"></div>
+        <div><label>Energiebijdrage</label><input type="number" id="enbij" step="0.0001"></div>
+        <div><label>Federale accijns</label><input type="number" id="accijns" step="0.0001"></div>
+      </div>
+      <div class="small-grid input-block" style="margin-top: 10px;">
+        <div><label>Fluvius netkosten (€ct/kWh)</label><input type="number" id="netkosten" step="0.001"></div>
+      </div>
+
+      <h3 style="margin-top: 14px;">Verkoop (uit tariefkaart, geen BTW)</h3>
+      <div class="small-grid input-block">
+        <div><label>A — vermenigvuldiging</label><input type="number" id="vA" step="0.0001"></div>
+        <div><label>B — vaste term (negatief)</label><input type="number" id="vB" step="0.0001"></div>
+      </div>
+
+      <button class="reset-btn" onclick="resetAll()">Reset naar standaard</button>
+    </div>
+  </details>
+</div>
+
+<div class="section">
+  <h2>2. Sigen-formules</h2>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="aankoop">Aankoop</button>
+    <button class="tab" data-tab="verkoop">Verkoop</button>
+  </div>
+
+  <div class="tab-content active" id="tab-aankoop">
+    <h3>Volledige formule</h3>
+    <div class="formula-box">
+      <button class="copy-btn" data-copy="aankoop-full">copy</button>
+      <span id="aankoop-full"></span>
+    </div>
+    <div class="meta-row">
+      Basistoeslag: <strong id="a-pct"></strong> &nbsp;·&nbsp;
+      Extra kosten: <strong id="a-extra"></strong> €ct/kWh
+    </div>
+
+    <h3>Voor Sigen-app (apart per veld)</h3>
+    <div class="grid-2" style="gap: 10px;">
+      <div>
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">Belastingtarief (basistoeslag)</div>
+        <div class="formula-box" style="font-size: 13px; padding: 10px 50px 10px 14px;">
+          <button class="copy-btn" data-copy="a-pct-val">copy</button>
+          <span id="a-pct-val"></span>
+        </div>
+      </div>
+      <div>
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">Extra kosten (totaal)</div>
+        <div class="formula-box" style="font-size: 13px; padding: 10px 50px 10px 14px;">
+          <button class="copy-btn" data-copy="a-extra-val">copy</button>
+          <span id="a-extra-val"></span>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Detail: opbouw van de extra kosten</summary>
+      <div class="breakdown" style="margin-top: 8px;">
+        <table id="breakdown"></table>
+      </div>
+    </details>
+  </div>
+
+  <div class="tab-content" id="tab-verkoop">
+    <h3>Volledige formule</h3>
+    <div class="formula-box">
+      <button class="copy-btn" data-copy="verkoop-full">copy</button>
+      <span id="verkoop-full"></span>
+    </div>
+    <div class="meta-row">
+      Basistoeslag: <strong id="v-pct"></strong> &nbsp;·&nbsp;
+      Extra kosten: <strong id="v-extra"></strong> €ct/kWh
+    </div>
+
+    <h3>Voor Sigen-app (apart per veld)</h3>
+    <div class="grid-2" style="gap: 10px;">
+      <div>
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">Belastingtarief (basistoeslag)</div>
+        <div class="formula-box" style="font-size: 13px; padding: 10px 50px 10px 14px;">
+          <button class="copy-btn" data-copy="v-pct-val">copy</button>
+          <span id="v-pct-val"></span>
+        </div>
+      </div>
+      <div>
+        <div style="font-size: 12px; color: #666; margin-bottom: 4px;">Extra kosten (negatief)</div>
+        <div class="formula-box" style="font-size: 13px; padding: 10px 50px 10px 14px;">
+          <button class="copy-btn" data-copy="v-extra-val">copy</button>
+          <span id="v-extra-val"></span>
+        </div>
+      </div>
+    </div>
+
+    <p style="font-size: 13px; color: #666; margin-top: 12px;">Bij verkoop is geen BTW van toepassing en zijn er geen extra heffingen — de formule wordt rechtstreeks overgenomen van de tariefkaart.</p>
+  </div>
+</div>
+
+<div class="info">
+  <strong>Let op:</strong> Een dynamisch contract is meestal een jaarcontract — de formule (A × prijs + B) blijft 1 jaar vast vanaf je contractdatum. Maar netkosten, accijnzen, BTW, WKK/GSC en energiebijdrage kunnen tussentijds wijzigen — pas in dat geval je Sigen-instellingen aan.
+</div>
+
+<footer>
+  Data via durfbesparen.be PDF archief · Cijfers controleren met je actuele tariefkaart.
+</footer>
+
+<script>
+const FED_ACCIJNS_FALLBACK = 5.03288;
+const ENERGIEBIJDRAGE_FALLBACK = 0.20417;
+const BTW = 1.06;
+
+const FALLBACK_REGIONS = {
+  antwerpen:        { name: "Antwerpen",         netkosten: 5.35329 },
+  halleVilvoorde:   { name: "Halle-Vilvoorde",   netkosten: 5.63676 },
+  imewo:            { name: "Imewo",             netkosten: 5.54236 },
+  kempen:           { name: "Kempen",            netkosten: 6.33708 },
+  limburg:          { name: "Limburg",           netkosten: 5.75257 },
+  middenVlaanderen: { name: "Midden-Vlaanderen", netkosten: 5.27945 },
+  west:             { name: "West-Vlaanderen",   netkosten: 6.69853 },
+  zenneDijle:       { name: "Zenne-Dijle",       netkosten: 5.87156 }
+};
+
+const FALLBACK_SUPPLIERS = {
+  engie: {
+    name: "Engie Dynamic",
+    tariffs: {
+      "2026-02": {
+        aankoop: { A_excl_btw: 1.019, B_excl_btw: 1.0617 },
+        verkoop: { A: 1.000, B: -1.2965 },
+        wkk_gsc_combined: 1.582,
+        regions: {}
+      }
+    }
+  }
+};
+
+let DATA = null;
+let CONFIG = { suppliers: FALLBACK_SUPPLIERS, regions: FALLBACK_REGIONS, common: { accijns_3000_20000_kWh: FED_ACCIJNS_FALLBACK, energiebijdrage: ENERGIEBIJDRAGE_FALLBACK } };
+
+function $(id) { return document.getElementById(id); }
+function fmt(n, d) { return Number(n).toFixed(d); }
+
+async function loadData() {
+  const status = $('status');
+  try {
+    const r = await fetch('tariffs.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    DATA = await r.json();
+    CONFIG.suppliers = DATA.suppliers || FALLBACK_SUPPLIERS;
+    CONFIG.regions = DATA.regions || FALLBACK_REGIONS;
+    CONFIG.common = DATA.common || CONFIG.common;
+    const dt = DATA.lastUpdated ? new Date(DATA.lastUpdated).toLocaleString('nl-BE') : 'onbekend';
+    status.className = 'data-status live';
+    status.textContent = '● Live data uit tariffs.json (laatst bijgewerkt: ' + dt + ')';
+  } catch (e) {
+    status.className = 'data-status fallback';
+    status.textContent = '○ tariffs.json niet gevonden — gebruikt ingebouwde fallback (' + e.message + ')';
+  }
+  init();
+}
+
+function init() {
+  const sup = $('supplier');
+  Object.entries(CONFIG.suppliers).forEach(([k, s]) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = s.name;
+    sup.appendChild(o);
+  });
+  const reg = $('region');
+  Object.entries(CONFIG.regions).forEach(([k, r]) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = r.name;
+    reg.appendChild(o);
+  });
+  sup.value = Object.keys(CONFIG.suppliers)[0];
+  reg.value = 'antwerpen';
+
+  populateMonths();
+
+  sup.addEventListener('change', () => { populateMonths(); resetAll(); });
+  $('month').addEventListener('change', resetAll);
+  reg.addEventListener('change', resetAll);
+  ['aA','aB','wkk_gsc','enbij','accijns','netkosten','vA','vB'].forEach(id => {
+    $(id).addEventListener('input', recalc);
+  });
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      $('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const txt = $(btn.dataset.copy).textContent;
+      navigator.clipboard.writeText(txt).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = '✓';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1200);
+      });
+    });
+  });
+
+  resetAll();
+}
+
+function populateMonths() {
+  const sel = $('month');
+  sel.innerHTML = '';
+  const supplier = CONFIG.suppliers[$('supplier').value];
+  const months = supplier.tariffs ? Object.keys(supplier.tariffs).sort().reverse() : [];
+  months.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = formatMonth(m);
+    sel.appendChild(o);
+  });
+  if (months.length === 0) {
+    const o = document.createElement('option');
+    o.value = ''; o.textContent = '— geen data —';
+    sel.appendChild(o);
+  }
+  // Badge: aantal beschikbare maanden
+  $('month-badge').textContent = months.length ? '(' + months.length + ' beschikbaar)' : '';
+  $('month-badge').className = months.length > 1 ? 'badge' : 'badge warn';
+}
+
+function formatMonth(yyyymm) {
+  const months = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+  const [y, m] = yyyymm.split('-');
+  return months[parseInt(m) - 1] + ' ' + y;
+}
+
+function getCurrentTariff() {
+  const supplier = CONFIG.suppliers[$('supplier').value];
+  const month = $('month').value;
+  return supplier && supplier.tariffs ? supplier.tariffs[month] : null;
+}
+
+function resetAll() {
+  const t = getCurrentTariff();
+  const regionKey = $('region').value;
+  if (!t) {
+    ['aA','aB','wkk_gsc','vA','vB'].forEach(id => $(id).value = '');
+    $('netkosten').value = '';
+  } else {
+    $('aA').value = t.aankoop.A_excl_btw;
+    $('aB').value = t.aankoop.B_excl_btw;
+    $('wkk_gsc').value = t.wkk_gsc_combined !== undefined ? t.wkk_gsc_combined :
+                        ((t.wkk || 0) + (t.gsc || 0));
+    $('vA').value = t.verkoop.A;
+    $('vB').value = t.verkoop.B;
+    // Regio-specifieke netkosten uit deze maand, fallback op fallback regions
+    const r = (t.regions && t.regions[regionKey]) || CONFIG.regions[regionKey] || {};
+    $('netkosten').value = r.netkosten !== undefined ? r.netkosten : '';
+  }
+  $('enbij').value = CONFIG.common.energiebijdrage || ENERGIEBIJDRAGE_FALLBACK;
+  $('accijns').value = CONFIG.common.accijns_3000_20000_kWh || FED_ACCIJNS_FALLBACK;
+  recalc();
+}
+
+function recalc() {
+  const aA = parseFloat($('aA').value) || 0;
+  const aB = parseFloat($('aB').value) || 0;
+  const wkk_gsc = parseFloat($('wkk_gsc').value) || 0;
+  const enbij = parseFloat($('enbij').value) || 0;
+  const accijns = parseFloat($('accijns').value) || 0;
+  const netkosten = parseFloat($('netkosten').value) || 0;
+  const vA = parseFloat($('vA').value) || 0;
+  const vB = parseFloat($('vB').value) || 0;
+
+  const aA_btw = aA * BTW;
+  const aB_btw = aB * BTW;
+  const extraTotal = aB_btw + wkk_gsc + accijns + enbij + netkosten;
+
+  $('aankoop-full').textContent = fmt(aA_btw, 5) + ' × prijs + ' + fmt(extraTotal, 4);
+  $('a-pct').textContent = fmt((aA_btw - 1) * 100, 3) + '%';
+  $('a-extra').textContent = fmt(extraTotal, 4);
+  $('a-pct-val').textContent = fmt((aA_btw - 1) * 100, 3);
+  $('a-extra-val').textContent = fmt(extraTotal, 4);
+
+  const vSign = vB >= 0 ? '+' : '−';
+  $('verkoop-full').textContent = fmt(vA, 4) + ' × prijs ' + vSign + ' ' + fmt(Math.abs(vB), 4);
+  $('v-pct').textContent = fmt((vA - 1) * 100, 3) + '%';
+  $('v-extra').textContent = fmt(vB, 4);
+  $('v-pct-val').textContent = fmt((vA - 1) * 100, 3);
+  $('v-extra-val').textContent = fmt(vB, 4);
+
+  $('breakdown').innerHTML = `
+    <tr><td>A × prijs (incl 6% BTW)</td><td>${fmt(aA, 4)} × 1,06 = <strong>${fmt(aA_btw, 5)}</strong></td></tr>
+    <tr><td colspan="2" style="padding-top:10px;color:#999;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">Vaste kosten (€ct/kWh)</td></tr>
+    <tr><td>Leveranciersmarge (B × 1,06)</td><td>${fmt(aB_btw, 4)}</td></tr>
+    <tr><td>WKK + GSC</td><td>${fmt(wkk_gsc, 3)}</td></tr>
+    <tr><td>Federale accijns</td><td>${fmt(accijns, 5)}</td></tr>
+    <tr><td>Energiebijdrage</td><td>${fmt(enbij, 5)}</td></tr>
+    <tr><td>Fluvius netkosten</td><td>${fmt(netkosten, 5)}</td></tr>
+    <tr class="total"><td>Totaal extra kosten</td><td>${fmt(extraTotal, 4)}</td></tr>
+    <tr class="formula-row"><td colspan="2">→ ${fmt(aA_btw, 5)} × prijs + ${fmt(extraTotal, 4)}</td></tr>
+  `;
+}
+
+loadData();
+</script>
+
+</body>
+</html>
