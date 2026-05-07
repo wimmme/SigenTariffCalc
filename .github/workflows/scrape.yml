@@ -1,0 +1,20 @@
+name: Update tariffs
+on:
+  schedule:
+    - cron: '0 4 2 * *'  # 2e van de maand om 04:00 UTC
+  workflow_dispatch:
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pdfplumber requests
+      - run: python scraper.py --since 2025-01 --output tariffs.json
+      - run: |
+          git config user.name "tariff-bot"
+          git config user.email "tariff-bot@users.noreply.github.com"
+          git add tariffs.json
+          git diff --cached --quiet || git commit -m "Update tariffs $(date +%Y-%m)"
+          git push
